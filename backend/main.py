@@ -1,9 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from . import auth, files
-from .config import custody_key, gateway_url, jwt_key, number, required, sizes
+from .config import ConfigurationError, custody_key, gateway_url, jwt_key, number, required, sizes
 from .database import engine, require_lite_schema
 
 app = FastAPI(title="SecureShare-Lite", version="1.0", redoc_url=None)
@@ -22,7 +23,10 @@ class RequestBoundary:
             return await self.app(scope, receive, send)
         limit = 65536
         if scope["path"].rstrip("/") == "/api/v1/files/upload":
-            limit += sizes()[0]
+            try:
+                limit += sizes()[0]
+            except ConfigurationError:
+                return await JSONResponse({"detail": "Check Lite configuration"}, 503)(scope, receive, send)
         received = 0
 
         async def bounded_receive():
@@ -40,6 +44,12 @@ class RequestBoundary:
 
 
 app.add_middleware(RequestBoundary)
+
+
+@app.exception_handler(ConfigurationError)
+@app.exception_handler(SQLAlchemyError)
+async def unavailable(request, exc):
+    return JSONResponse({"detail": "Check Lite configuration and database availability"}, 503)
 
 
 @app.exception_handler(RequestValidationError)
