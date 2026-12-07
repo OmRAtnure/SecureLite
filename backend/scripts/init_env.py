@@ -14,7 +14,7 @@ def main():
         with (root / ".env").open("x", encoding="utf8") as target:
             target.write(template)
     except FileExistsError:
-        print("Existing backend/.env preserved. See README for setup in a copied workspace.")
+        print("Using the existing backend/.env.")
     else:
         print("Created backend/.env with fresh Lite keys. Configure Neon and Pinata.")
 

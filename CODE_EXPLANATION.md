@@ -4,6 +4,14 @@ Start the review with `backend/files.py`. The upload route turns a file into enc
 
 ## App and settings
 
+### Follow a request
+
+1. **Register and sign in.** `register` validates the username and password, hashes the password, and stores the public KEM key and protected private key. `login` verifies the password hash and returns a JWT. On later requests, `current_user` verifies the token and loads its user.
+2. **Upload.** `upload` generates a random file key, calls `encrypt_stream` on the entire logical file, and calls `wrap_key` with the owner's public key. It reads the ciphertext in fixed-size chunks, hashes and pins each one, and saves its CID and position. It marks the file complete after the last chunk is recorded.
+3. **Download.** `download` checks ownership and completion. `reconstruct` fetches chunks in order and verifies their sizes and hashes. `unseal` opens the owner's private key, `unwrap_key` recovers the file key, and `decrypt_stream` checks the GCM tag before the API sends any bytes.
+
+### App and configuration functions
+
 | Function | Caller and input | Output or effect |
 | --- | --- | --- |
 | `main.RequestBoundary.__call__` | Starlette supplies the HTTP request scope and receive/send functions. Its constructor holds the downstream app. | Checks Content-Length and counts bytes as they arrive. The upload limit allows 64 KiB for form overhead. Other requests allow 64 KiB. `bounded_receive` passes allowed input to the parser. An oversized body gets 413. |
@@ -17,7 +25,7 @@ Start the review with `backend/files.py`. The upload route turns a file into enc
 | `config.jwt_key` | Login, token verification and readiness use this function. | Checks the signing secret and HS256 configuration and returns the signing key. |
 | `config.number`, `config.sizes` | Login and readiness read bounded numbers. Upload and the request limiter call `sizes()`. | `number(name, default, maximum)` returns a positive integer. `sizes()` returns the file limit and chunk size in bytes. |
 
-`config.gateway_url()` is called by readiness and the storage client. It takes the configured gateway, normalizes a bare Pinata hostname and validates the HTTPS origin. The resulting URL has no embedded credentials, query, fragment or path. At import, the settings module recognizes a legacy configuration and limits its imports to Pinata settings.
+`config.gateway_url()` is called by readiness and the storage client. It takes the configured gateway, normalizes a bare Pinata hostname and validates the HTTPS origin.
 
 ## Database and public data shapes
 
@@ -76,8 +84,10 @@ The 256 KiB cipher buffer only controls memory use. The separate 5 MiB default c
 
 ## Explaining the tests
 
+`backend/__init__.py` marks the application package. `requirements.txt` lists direct runtime and test dependencies. `pytest.ini` selects test paths and defines the live-test marker. `alembic.ini` locates the migrations, and `migrations/script.py.mako` is the template Alembic uses to generate a new revision.
+
 - `test_crypto.py` directly exercises the ML-KEM library, key protection and streaming GCM, including modified associated data.
 - `test_api.py` uses FastAPI's test client. Its local fixture replaces the session and Pinata dependencies, uses actual SQL constraints in memory, and keeps real hashing and encryption. Failure tests change exactly one chunk, row, nonce or key field before requesting a download.
 - `test_pinata.py` replaces the HTTP transport to inspect upload and gateway requests, sizes, token scope and error responses. `test_isolation.py` checks database URL restrictions and the migration guard.
 - `test_live_pinata.py` pins fresh ciphertext and fetches it. The optional Pinata test in `test_api.py` also runs a two-chunk upload and authenticated download with local metadata.
-- `test_live_neon.py` uses real application dependencies, a newly registered owner, two fresh files and independent database sessions to read the persisted CIDs. It compares SHA-256 after the real gateway download.
+- `test_live_neon.py` registers an owner, uploads two files and reads the persisted CIDs through a separate Neon session. It compares SHA-256 after each gateway download and checks that signed-out users and a second account cannot download the owner's file.

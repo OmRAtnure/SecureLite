@@ -4,16 +4,11 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from dotenv import dotenv_values
+from dotenv import load_dotenv
 from sqlalchemy.engine import make_url
 
 BACKEND = Path(__file__).resolve().parent
-# A copied legacy configuration may point at the original database.
-settings = dotenv_values(BACKEND / ".env", interpolate=False)
-legacy = any(name.startswith("BLOCKCHAIN_") for name in settings)
-for name, value in settings.items():
-    if value is not None and (not legacy or name in {"PINATA_JWT", "PINATA_GATEWAY_URL", "PINATA_GATEWAY_TOKEN"}):
-        os.environ.setdefault(name, value)
+load_dotenv(BACKEND / ".env", override=False, interpolate=False)
 
 
 class ConfigurationError(RuntimeError):

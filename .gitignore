@@ -1,5 +1,3 @@
-.tools/
-.legacy-copy/
 .venv/
 .env
 .env.*
@@ -8,7 +6,3 @@ __pycache__/
 .pytest_cache/
 *.pyc
 *.log
-node_modules/
-artifacts/
-cache/
-coverage/

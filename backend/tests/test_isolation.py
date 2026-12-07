@@ -19,9 +19,9 @@ def test_only_tls_neon_connections(monkeypatch, url):
 
 @pytest.mark.parametrize("target,tables,revision,accepted", [
     ("another.neon.tech/lite", [], "", False),
-    ("demo.neon.tech/original", [], "", False),
-    ("demo.neon.tech/lite", ["users", "permissions"], "", False),
-    ("demo.neon.tech/lite", ["alembic_version", "users", "files", "file_chunks"], "0001_initial", False),
+    ("demo.neon.tech/other", [], "", False),
+    ("demo.neon.tech/lite", ["users", "other_table"], "", False),
+    ("demo.neon.tech/lite", ["alembic_version", "users", "files", "file_chunks"], "unknown_revision", False),
     ("demo.neon.tech/lite", [], "", True),
     ("demo.neon.tech/lite", ["alembic_version", "users", "files", "file_chunks"], "0001_lite", True),
 ])
