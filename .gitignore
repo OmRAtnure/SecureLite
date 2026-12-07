@@ -1,0 +1,13 @@
+.tools/
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+*.pyc
+*.log
+node_modules/
+artifacts/
+cache/
+coverage/
